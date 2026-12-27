@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>前往刷卡頁</title>
+<style>
+  body { font-family: -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif; margin: 0; padding: 28px 20px;
+         background: #f6f6f4; color: #222; line-height: 1.6; }
+  .box { max-width: 460px; margin: 0 auto; background: #fff; border-radius: 14px; padding: 22px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  h1 { font-size: 20px; margin: 0 0 10px; }
+  p { margin: 8px 0; font-size: 15px; }
+  .muted { color: #777; font-size: 13px; }
+  .err { color: #b3261e; }
+  button { width: 100%; font-size: 18px; padding: 14px; border: 0; border-radius: 10px; background: #2563eb; color: #fff; margin-top: 12px; }
+</style>
+</head>
+<body>
+<div class="box">
+  <h1 id="title">前往銀行刷卡頁</h1>
+  <p id="msg">讀取中…</p>
+  <form id="f" method="post" style="display:none"><button type="submit" id="go">前往刷卡頁</button></form>
+  <p class="muted">這一頁只把拓元結帳時產生的刷卡資料轉交給銀行 (聯合信用卡處理中心), 不會記錄任何東西。
+    卡號和簡訊驗證碼請在銀行頁輸入; 刷完以拓元「訂單查詢」顯示「已付款」為準。</p>
+  <p class="muted">如果銀行說「商家交易資料有誤」: 可能已經在電腦開過這筆刷卡頁, 或超過付款時間。請改用搶到的帳號到拓元「訂單查詢」付款。</p>
+</div>
+<script>
+(function () {
+  // 只准轉去這些銀行刷卡網址 (避免被拿來轉去別的網站)
+  var ALLOW = ["sslpayment.uwccb.com.tw"];
+  var msg = document.getElementById("msg");
+  function fail(t) { msg.className = "err"; msg.textContent = t; }
+  var h = location.hash.replace(/^#/, "");
+  // 讀完就把 # 後面的資料從網址列拿掉 (不留在瀏覽紀錄)
+  try { history.replaceState(null, "", location.pathname); } catch (e) {}
+  if (!h) { fail("網址裡沒有刷卡資料。請回 Telegram 再按一次「手機刷卡」。"); return; }
+  var d;
+  try {
+    var b = h.replace(/-/g, "+").replace(/_/g, "/");
+    while (b.length % 4) b += "=";
+    var bin = atob(b), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    d = JSON.parse(new TextDecoder("utf-8").decode(bytes));
+  } catch (e) { fail("刷卡資料讀不懂 (可能網址被截斷)。請回 Telegram 再按一次「手機刷卡」。"); return; }
+  var u;
+  try { u = new URL(d.a); } catch (e) { fail("刷卡網址不對。請改用電腦開刷卡頁。"); return; }
+  if (u.protocol !== "https:" || ALLOW.indexOf(u.hostname) < 0) {
+    fail("這不是認得的銀行刷卡網址 (" + u.hostname + "), 為了安全不轉過去。請改用電腦開刷卡頁。"); return;
+  }
+  var f = document.getElementById("f");
+  f.action = u.href;
+  f.method = (String(d.m || "post").toLowerCase() === "get") ? "get" : "post";
+  (d.f || []).forEach(function (kv) {
+    var x = document.createElement("input");
+    x.type = "hidden"; x.name = String(kv[0]); x.value = String(kv[1]);
+    f.appendChild(x);
+  });
+  document.getElementById("title").textContent = "訂單 " + String(d.n || "").replace(/[^\w]/g, "") + " 刷卡";
+  msg.textContent = "正在前往銀行刷卡頁… 沒有自動跳轉就按下面的按鈕。";
+  f.style.display = "block";
+  setTimeout(function () { f.submit(); }, 400);
+})();
+</script>
+</body>
+</html>
